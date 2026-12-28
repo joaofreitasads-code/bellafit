@@ -1,18 +1,11 @@
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const icon=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
-const novo=()=>({done:[],aula:0,dias:[],medidas:[],plano:0,diario:[],fotos:[]});
-let U=null, S=novo(), posts=null, modo='entrar', fila=Promise.resolve(), espera;
-async function api(rota,metodo='GET',corpo,opcoes={}){
-  let r;
-  try{r=await fetch('/api/'+rota,{method:metodo,headers:corpo?{'Content-Type':'application/json'}:{},body:corpo&&JSON.stringify(corpo),...opcoes})}
-  catch(e){if(e.name=='AbortError')throw e;throw new Error('Sem conexão com o servidor')}
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok){if(r.status==401&&U&&rota!='conta')deslogar();throw new Error(d.erro||'Erro no servidor')}
-  return d;
-}
-function enviar(){clearTimeout(espera);espera=null;if(U){const copia=JSON.parse(JSON.stringify(S));fila=fila.then(()=>api('estado','PUT',copia)).catch(e=>toast('Não salvou: '+e.message))}return fila}
-const save=()=>{clearTimeout(espera);espera=setTimeout(enviar,500);return true};
-addEventListener('pagehide',()=>{if(espera)enviar()});
+const KEY='bellafit';
+const ler=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const novo=()=>({done:[],aula:0,dias:[],posts:[],medidas:[],plano:0,diario:[],fotos:[]});
+let U=ler(KEY+':atual'), S=Object.assign(novo(),U&&ler(KEY+':'+U.email));
+const save=()=>{if(!U)return true;const ok=gravar(KEY+':'+U.email,S);if(!ok)toast('Não foi possível salvar neste navegador');return ok};
 let t=0, playing=false, timer;
 const secs=d=>d.split(':').reduce((a,b)=>a*60+ +b,0);
 const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -72,13 +65,12 @@ const VIEWS={
   acompanhamento:()=>head('Acompanhamento','Registre suas medidas. Os círculos mostram a diferença desde o primeiro registro.')+`
     <div class="card">${rings()}${S.medidas.length<2?'<p><small>Faça 2 registros para ver sua evolução.</small></p>':''}</div>
     <form class="card" id="fm"><input name="peso" type="number" step="0.1" min="1" placeholder="Peso (kg)" required><input name="gluteos" type="number" step="0.1" min="1" placeholder="Glúteos (cm)" required><input name="cintura" type="number" step="0.1" min="1" placeholder="Cintura (cm)" required><button class="btn">Salvar</button></form>
-    <div class="card"><h3>Fotos de evolução</h3><p><small>Ficam na sua conta (até 6).</small></p><div class="fotos">${S.fotos.map((f,i)=>`<figure><img src="${f.src}" alt="Foto de ${f.data}"><figcaption>${f.data} <button data-act="apagar" data-i="${i}">Excluir</button></figcaption></figure>`).join('')}</div><label class="btn">📷 Adicionar foto<input type="file" id="evo" accept="image/*" hidden></label></div>
-    <div class="card"><h3>Minha conta</h3><p>${esc(U?.nome||'')} • ${esc(U?.email||'')}</p><button class="btn" data-act="sair">Sair</button>
-      <details><summary>Excluir minha conta e dados</summary><input id="senhaexcluir" type="password" placeholder="Sua senha" autocomplete="current-password"> <button data-act="excluir">Excluir definitivamente</button></details></div>
+    <div class="card"><h3>Fotos de evolução</h3><p><small>Ficam só neste aparelho (até 6).</small></p><div class="fotos">${S.fotos.map((f,i)=>`<figure><img src="${f.src}" alt="Foto de ${f.data}"><figcaption>${f.data} <button data-act="apagar" data-i="${i}">Excluir</button></figcaption></figure>`).join('')}</div><label class="btn">📷 Adicionar foto<input type="file" id="evo" accept="image/*" hidden></label></div>
+    <div class="card"><h3>Minha conta</h3><p>${esc(U?.nome||'')} • ${esc(U?.email||'')}</p><button class="btn" data-act="sair">Sair</button></div>
     <div class="card">${S.medidas.map(m=>`<div class="line"><b>${m.data}</b><span>${m.peso} kg • Glúteos ${m.gluteos} cm • Cintura ${m.cintura} cm</span></div>`).reverse().join('')||'<p>Nenhum registro ainda.</p>'}</div>`,
   desafios:()=>head('Desafio 21 Dias',`${S.dias.length} de 21 dias concluídos. Toque no dia depois de treinar.`)+`<div class="card days">${Array.from({length:21},(_,i)=>`<button class="${S.dias.includes(i)?'ok':''}" data-act="dia" data-i="${i}">${i+1}</button>`).join('')}</div>`,
-  comunidade:()=>head('Comunidade','Compartilhe suas conquistas com as outras alunas.')+`<form class="card" id="fp"><input name="txt" placeholder="Compartilhe sua conquista..." maxlength="280" required><button class="btn">Publicar</button></form>
-    ${(posts||[]).map(p=>`<div class="card"><b>${esc(p.nome)}</b><p>${esc(p.texto)}</p>${p.apagavel?`<button data-act="apagarpost" data-i="${p.id}"><small>Excluir</small></button>`:''}</div>`).join('')||`<div class="card"><p>${posts?'Seja a primeira a publicar!':'Carregando...'}</p></div>`}`,
+  comunidade:()=>head('Comunidade','Seu mural de conquistas, salvo neste aparelho.')+`<form class="card" id="fp"><input name="txt" placeholder="Compartilhe sua conquista..." maxlength="280" required><button class="btn">Publicar</button></form>
+    ${S.posts.map(p=>`<div class="card"><b>${esc(U?.nome||'')}</b><p>${esc(p)}</p></div>`).reverse().join('')||'<div class="card"><p>Seja a primeira a publicar!</p></div>'}`,
   bonus:()=>head('Materiais Bônus','Guias rápidos para o dia a dia.')+`<div class="grid">${BONUS.map(b=>`<div class="card"><h3>${b[0]}</h3><ul>${b[1].map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`
 };
 const route=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):'inicio';
@@ -109,13 +101,7 @@ function play(on){
 }
 const ACT={
   apagar:(b,i)=>{S.fotos.splice(i,1);save();render()},
-  sair:async()=>{play(false);await enviar();try{await api('conta','POST',{acao:'sair'})}catch(e){return toast(e.message)}deslogar()},
-  modo:()=>trocarModo(),
-  apagarpost:(b,i)=>mural('DELETE',{id:i}),
-  excluir:async()=>{
-    const senha=$('#senhaexcluir').value; if(!senha)return toast('Digite sua senha para excluir');
-    try{await api('conta','POST',{acao:'excluir',senha});deslogar();toast('Conta excluída')}catch(e){toast(e.message)}
-  },
+  sair:()=>{play(false);U=null;try{localStorage.removeItem(KEY+':atual')}catch(e){}S=novo();t=0;document.dispatchEvent(new Event('saiu'));history.replaceState(null,'','#inicio');render();conta()},
   play:()=>play(!playing),
   mute:(b)=>{const el=$('#vid');const m=b.textContent=='🔊';if(el)el.muted=m;b.textContent=m?'🔇':'🔊'},
   full:()=>{const v=$('#video');document.fullscreenElement?document.exitFullscreen():v.requestFullscreen?.().catch(()=>toast('Tela cheia indisponível aqui'))},
@@ -148,41 +134,23 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a){S.aula=+a.dataset.go;t=0;save()}if(e.target.closest('#view.busca a')){$('#q').value='';setTimeout(render)}});
 document.addEventListener('submit',e=>{
   e.preventDefault(); const d=Object.fromEntries(new FormData(e.target));
-  if(e.target.id=='flogin'){entrar(d);return}
-  if(e.target.id=='fp'){if(d.txt.trim())mural('POST',{texto:d.txt.trim()});e.target.reset();return}
+  if(e.target.id=='flogin'){entrar(d.nome.trim(),d.email.trim().toLowerCase());return}
   if(e.target.id=='fm'){S.medidas.push({data:new Date().toLocaleDateString('pt-BR'),peso:+d.peso,gluteos:+d.gluteos,cintura:+d.cintura});toast('Medidas salvas!')}
+  if(e.target.id=='fp'&&d.txt.trim())S.posts.push(d.txt.trim());
   save();render();
 });
-addEventListener('hashchange',()=>{if(U&&route()=='comunidade')mural('GET');play(false);$('#q').value='';render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{play(false);$('#q').value='';render();scrollTo(0,0)});
 function conta(){
   $('#login').hidden=!!U; $('#app').inert=!U;
   const nome=U?U.nome.split(' ')[0]:'';
   $('.user b').textContent='Olá, '+nome+'! 👋'; $('#avatar').textContent=nome.charAt(0).toUpperCase();
 }
-function trocarModo(){
-  modo=modo=='entrar'?'criar':'entrar';
-  document.querySelectorAll('[data-criar]').forEach(e=>{e.hidden=modo!='criar';e.disabled=modo!='criar'});
-  $('#flogin .btn').textContent=modo=='criar'?'Criar conta':'Entrar';
-  $('#modo').textContent=modo=='criar'?'Já tenho conta':'Criar minha conta';
-}
-async function carregar(usuario){
-  const dados=await api('estado');
-  U=usuario; S=Object.assign(novo(),dados); t=0; posts=null; $('#flogin').reset(); render(); conta();
-}
-async function entrar(d){
-  const b=$('#flogin .btn'); b.disabled=true;
-  try{const r=await api('conta','POST',{acao:modo,...d}); await carregar(r.usuario)}
-  catch(e){toast(e.message)}
-  b.disabled=false;
-}
-function deslogar(){
-  if(modo=='criar')trocarModo();
-  play(false);clearTimeout(espera);espera=null;U=null;S=novo();posts=null;t=0;
-  document.dispatchEvent(new Event('saiu'));history.replaceState(null,'','#inicio');render();conta();
-}
-async function mural(metodo,corpo){
-  try{posts=(await api('mural',metodo,corpo)).posts}catch(e){toast(e.message);posts=posts||[]}
-  if(route()=='comunidade')render();
+function entrar(nome,email){
+  if(!nome)return toast('Digite seu nome');
+  U={nome,email}; const antes=ler(KEY+':'+email), antigo=!antes&&ler(KEY);
+  S=Object.assign(novo(),antigo,antes); // aproveita o que foi salvo antes do login existir
+  if(antigo){try{localStorage.removeItem(KEY)}catch(e){}}
+  gravar(KEY+':atual',U); save(); $('#flogin').reset(); t=0; render(); conta();
 }
 document.addEventListener('change',e=>{
   if(e.target.id!='evo'||!e.target.files[0])return;
@@ -194,8 +162,4 @@ document.addEventListener('change',e=>{
 });
 // no computador, a tela é a da foto (1672px) escalada para a largura da janela
 function fit(){const w=document.documentElement.clientWidth;$('#app').style.zoom=w>900?w/1672:1;document.documentElement.style.setProperty('--z',w>900?w/1672:1)}
-addEventListener('resize',fit);fit();addEventListener('DOMContentLoaded',async()=>{
-  render();
-  try{const {usuario}=await api('conta');if(usuario){await carregar(usuario);if(route()=='comunidade')mural('GET');return}}catch(e){toast(e.message)}
-  conta();
-});
+addEventListener('resize',fit);fit();addEventListener('DOMContentLoaded',()=>{render();conta()});

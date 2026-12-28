@@ -122,7 +122,7 @@ form input{flex:1;min-width:150px;background:#fff;border:1px solid #d9ccd5;borde
 .ia{display:flex;flex-direction:column;gap:12px;align-items:center}
 .drop{display:grid;place-items:center;text-align:center;width:100%;max-width:520px;min-height:200px;border:2px dashed var(--pink);border-radius:14px;font-size:22px;cursor:pointer;overflow:hidden}
 .drop img{max-width:100%;max-height:360px}
-.ia #nota{width:100%;max-width:520px;flex:none;background:#fff;border:1px solid #d9ccd5;border-radius:10px;padding:8px 12px}
+.ia #codigo,.ia #nota{width:100%;max-width:520px;flex:none;background:#fff;border:1px solid #d9ccd5;border-radius:10px;padding:8px 12px}
 .total{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;padding-bottom:8px}.total b{font:700 32px P,sans-serif;color:var(--pink)}
 .item{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #eee3ea}.item b{flex:1;min-width:0}
 .item input{width:84px;background:#fff;border:1px solid #d9ccd5;border-radius:8px;padding:4px 8px}.item label{white-space:nowrap}.item>span{width:90px;text-align:right}
@@ -136,7 +136,6 @@ form input{flex:1;min-width:150px;background:#fff;border:1px solid #d9ccd5;borde
 .agora{position:absolute;left:14px;top:12px;max-width:80%;background:#000a;border-radius:20px;padding:4px 14px;display:none}
 .video.playing .agora{display:block}
 .fotos{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.fotos img{display:block;width:150px;height:190px;object-fit:cover;border-radius:10px}.fotos button{color:var(--pink);font-weight:700}
-details{margin-top:14px}details input{margin:8px 0}#modo{color:var(--pink);font-weight:700}
 /* celular */
 @media(max-width:900px){
   #app{width:100%;display:block}
